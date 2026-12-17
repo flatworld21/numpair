@@ -370,7 +370,7 @@ function hint(){
   showAd('hint',go)}
 // 复活（每关一次，看广告）：再给一次「加一批」
 function revive(){const E=GM.end;if(!E||!E.fail||GM.rv)return;
-  GM.rv=true;GM.state='play';GM.end=null;endBg=null;GM.overT=0;GM.al+=1;for(const h of GM.hist)h.al++;GM.stuck=true;stat().revives++; // 撤回记录里的也加上：撤回到复活以前，送的那次加一批还在GM.started=true;
+  GM.rv=true;GM.state='play';GM.end=null;endBg=null;GM.overT=0;GM.al+=1;for(const h of GM.hist)h.al++;GM.stuck=true;stat().revives++;GM.started=true; // 撤回记录里的也加上：撤回到复活以前，送的那次加一批还在
   tone(500,0.08,'triangle',0.08,800);tone(700,0.1,'triangle',0.08,1000,0.08);saveCur();persist();
   toast(tr('又能「加一批」一次了，接着玩！','One more refill. Keep going!'))}
 function fail(){if(GM.state!=='play')return;GM.overT=0;GM.state='end';texts=[];GM.toast=null;GM.sel=-1;stat().fails++;clearCur();persist();sSoft();vib(50);
