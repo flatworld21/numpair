@@ -144,7 +144,7 @@ for(const k in save.best){const v=save.best[k];if(!/^\d{1,5}$/.test(k)||!(v>=1&&
 for(const k in save.bt){const v=save.bt[k];if(!/^\d{1,5}$/.test(k)||!(v>=0&&v<1e6))delete save.bt[k];else save.bt[k]=Math.floor(v)}
 for(const k in save.tips)if(save.tips[k]!==1)delete save.tips[k];
 // 没玩完的一盘：k 哪一关、b 盘面（0 是消掉的空格）、al 加一批还剩几次、au 用了几次、pr 消了几对、t 用了几秒、hn 用了几次提示、hf 免费提示还剩、uf 免费撤回还剩、rv 复活过没有、h 撤回记录。格式不对就丢掉
-const okB=b=>Array.isArray(b)&&b.length<=3000&&b.every(v=>Number.isInteger(v)&&v>=0&&v<=9)&&(b.length===0||b.some(v=>v>0));
+const okB=b=>Array.isArray(b)&&b.length<=9000&&b.every(v=>Number.isInteger(v)&&v>=0&&v<=9)&&(b.length===0||b.some(v=>v>0));
 const okN=v=>Number.isInteger(v)&&v>=0&&v<1e7;
 function okCur(c,re){if(!(c&&typeof c==='object'&&typeof c.k==='string'&&re.test(c.k)&&okB(c.b)&&c.b.length>0&&okN(c.al)&&c.al<=20&&okN(c.au)&&okN(c.pr)&&c.t>=0&&c.t<1e7&&Array.isArray(c.h)))return false;
   for(const h of c.h)if(!(h&&okB(h.b)&&h.b.length>0&&okN(h.al)&&h.al<=20&&okN(h.au)&&okN(h.pr)))return false;return true}
