@@ -112,7 +112,7 @@ function paintTile(g,x,y,w,h,d,font,sel){const r=Math.min(w,h)*0.2;
   g.font='bold '+Math.round(Math.min(w,h)*0.66)+'px '+font;g.textAlign='center';g.textBaseline='middle';g.fillStyle=DC[d];g.fillText(String(d),x+w/2,y+(h-3)/2+Math.min(w,h)*0.04)}
 //</art>
 
-const VER='0.1';
+const VER='1.0';
 
 function boot(PF){
 /* ================= 基础 ================= */

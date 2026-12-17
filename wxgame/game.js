@@ -10,7 +10,7 @@ const NP = require('./js/np.js');
 const AD_UNIT_ID = '';
 // 2) 内测开关：true 时主页有「复制内测数据」按钮、模拟广告写着“内测期间免费”。
 //    正式提交审核前改成 false。
-const BETA = true;
+const BETA = false;
 // 3) 好友排行榜开关。打开前要做三件事：① 用真机预览把榜单调通；② 在小游戏后台的「用户隐私保护指引」里声明“微信朋友关系”；
 //    ③ 改成 true 后重新运行 node build.js（它会把 rank/openDataContext 拷进来，并在 game.json 里登记）。
 const RANK = false;

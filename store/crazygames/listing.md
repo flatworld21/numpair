@@ -25,7 +25,7 @@ Pair up the numbers and clear the board. Tap a number, then tap a matching one: 
 
 ## Controls
 - Tap / click two numbers to pair them; swipe the board to scroll when it gets long
-- Keyboard: arrow keys move the frame, Enter / Space pick, N refill, H hint, Z undo, Esc / P pause
+- Keyboard: arrow keys / WASD move the yellow frame, Enter / Space pick the number under it, N or + refill, H hint, Z / U / Backspace undo, Esc / P pause
 
 ## 备注
 - 投稿表单里勾选 **Progress Save**。屏幕方向选 Portrait。
