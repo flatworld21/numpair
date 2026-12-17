@@ -1,0 +1,9 @@
+# 构建产物
+dist/
+# 微信开发者工具的个人设置
+wxgame/project.private.config.json
+# 本地工具
+tools/
+# 预览视频：体积大，随时可用 node scripts/record-preview.js 重新生成
+store/crazygames/*.mp4
+store/crazygames/*.webm

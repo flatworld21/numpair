@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#25265e">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="凑十消消乐：点两个数，一样的或者加起来是 10 的就消掉，把盘面消光就过关。数字大、不计时，没得消了就「加一批」，有提示、撤回、每日挑战和好友挑战。">
+<title>凑十消消乐</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#25265e;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#cv{position:fixed;left:0;top:0;display:block;touch-action:none}
+#sa{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+</style>
+</head>
+<body>
+<div id="sa"></div>
+<!--__PORTAL__-->
+<canvas id="cv"></canvas>
+<script>
+/*__GAME__*/
+</script>
+<script>
+/* 网页 / 安卓 App(WebView) 平台适配 */
+(function(){
+  var cv=document.getElementById('cv'),sa=document.getElementById('sa');
+  var isApp=/JXApp/.test(navigator.userAgent);
+  function fallbackCopy(t){try{var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,99999);var r=document.execCommand('copy');ta.remove();return r}catch(e){return false}}
+  function copy(t,ok){
+    if(isApp&&window.JXNative&&JXNative.copy){JXNative.copy(t);ok&&ok();return}
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){ok&&ok()},function(){if(fallbackCopy(t))ok&&ok();else alert(t)});
+    else if(fallbackCopy(t))ok&&ok();else alert(t);
+  }
+  function start(){
+  window.__JXGAME=NP.boot(Object.assign({
+    name:isApp?'app':'web',
+    lang:(location.search.match(/[?&]lang=(\w+)/)||[])[1]||navigator.language||'zh',
+    onLang:function(zh){document.title=zh?'凑十消消乐':'Ten Pair';document.documentElement.lang=zh?'zh-CN':'en'},
+    // ?release=1：和微信正式版一样（没有内测按钮；暂无广告位时奖励直接发），给备案录屏和提审截图用
+    beta:!/[?&]release=1/.test(location.search),freeRewards:/[?&]release=1/.test(location.search),
+    canvas:cv,
+    desktop:!!(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches),
+    font:'-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif',
+    createCanvas:function(){return document.createElement('canvas')},
+    size:function(){
+      var cs=getComputedStyle(sa),w=window.innerWidth,h=window.innerHeight;
+      cv.style.width=w+'px';cv.style.height=h+'px';
+      var ins=window.__jxInsets||{top:0,bottom:0}; // 安卓 App 由原生层传入
+      return{w:w,h:h,dpr:Math.min(window.devicePixelRatio||1,3),
+        st:Math.max(parseFloat(cs.paddingTop)||0,ins.top),sb:Math.max(parseFloat(cs.paddingBottom)||0,ins.bottom)};
+    },
+    onResize:function(fn){window.addEventListener('resize',fn)},
+    load:function(k){try{return localStorage.getItem(k)}catch(e){return null}},
+    save:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},
+    audio:function(){var A=window.AudioContext||window.webkitAudioContext;return A?new A():null},
+    vibrate:function(ms){if(isApp&&window.JXNative&&JXNative.vibrate){JXNative.vibrate(ms);return}if(navigator.vibrate)navigator.vibrate(ms)},
+    share:function(s,copied){
+      // 好友挑战：链接带上 ?c=L关数_秒数（去掉自己链接里原来的挑战参数）
+      var base=location.href.split('#')[0].replace(/([?&])c=[^&]*&?/,'$1').replace(/[?&]$/,''),url=s.query?base+(base.indexOf('?')<0?'?':'&')+s.query:base;
+      if(isApp&&window.JXNative&&JXNative.share){JXNative.share(s.text);return}
+      if(navigator.share){navigator.share({title:document.title,text:s.text,url:url}).catch(function(){});return}
+      copy(s.text+'\n'+url,copied);
+    },
+    copy:copy,
+    query:function(){var m=location.search.match(/[?&]c=([^&#]*)/);if(m)setTimeout(function(){try{history.replaceState(history.state,'',location.pathname+location.search.replace(/([?&])c=[^&#]*&?/,'$1').replace(/[?&]$/,'')+location.hash)}catch(e){}},1500);if(m)try{return{c:decodeURIComponent(m[1])}}catch(e){} /* 链接里 c= 写坏了（比如 %E0%A4%A）就当没有挑战，不然整个游戏起不来 */return{}}, /* 读到挑战后过 1.5 秒从地址栏去掉 c=（统计已经记过），刷新不会再弹挑战、不能反复刷奖励 */
+    rewardedAd:null,
+    onHide:function(fn){document.addEventListener('visibilitychange',function(){if(document.hidden)fn()})},
+    raf:function(f){requestAnimationFrame(f)},
+    now:function(){return performance.now()},
+    onTouch:function(h){
+      cv.addEventListener('pointerdown',function(e){e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}h.start(e.pointerId,e.clientX,e.clientY)});
+      cv.addEventListener('pointermove',function(e){h.move(e.pointerId,e.clientX,e.clientY)});
+      // 键盘：方向键 / WASD 挪黄框，回车 / 空格 点黄框那一格，N / + 加一批，H 提示，Z / U / 退格 撤回，Esc / P 暂停或继续
+      // 按住不放的自动连发一律不算（老人家手指压着键盘）：按一下算一下
+      window.addEventListener('keydown',function(e){if(!h.cmd||e.ctrlKey||e.metaKey||e.altKey)return;var k=(e.key||'').toLowerCase(),WASD={w:'up',a:'left',s:'down',d:'right'},arrow=/^arrow/.test(k)||!!WASD[k];if(e.repeat){if(arrow)e.preventDefault();return}
+        if(k==='escape'||k==='p')h.cmd('pause');else if(k===' '||k==='enter'){e.preventDefault();h.cmd('enter')}else if(k==='z'||k==='u'||k==='backspace'){e.preventDefault();h.cmd('undo')}
+        else if(k==='n'||k==='+'||k==='=')h.cmd('add');else if(k==='h')h.cmd('hint');else if(arrow){if(!WASD[k])e.preventDefault();h.cmd(WASD[k]||k.slice(5))}});
+      cv.addEventListener('pointerup',function(e){h.end(e.pointerId,e.clientX,e.clientY)});
+      cv.addEventListener('pointercancel',function(e){h.cancel(e.pointerId)});
+      document.addEventListener('contextmenu',function(e){e.preventDefault()});
+    }
+  },window.__PORTAL_PF||{})); // 平台版（如 CrazyGames）可覆盖上面的设置
+  if(window.__PORTAL_AFTER)window.__PORTAL_AFTER(window.__JXGAME);
+  }
+  // 平台版可以先做准备（如等平台 SDK 读出云存档）再启动游戏
+  if(window.__PORTAL_READY)window.__PORTAL_READY(start);else start();
+  window.__jxBack=function(){return window.__JXGAME?window.__JXGAME.back():false}; // 安卓返回键
+  try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)&&window.top===window&&!isApp)navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}
+})();
+</script>
+</body>
+</html>
