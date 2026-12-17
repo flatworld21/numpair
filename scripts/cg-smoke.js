@@ -231,7 +231,8 @@ const last = (log, a, b) => log.lastIndexOf(a) > log.lastIndexOf(b);
     await e.wait(200); e.G.startGame('level', 10); await e.wait(400);
     const GM = () => e.G.GM, scr = q => e.G.toScreen(q.x, q.y), tapL = q => { const p = scr(q); e.tap(p.x, p.y); }, tapUI = id => { const b = e.G.ui().find(u => u.id === id); ok(b, '没有按钮 ' + id); tapL({ x: b.x + b.w / 2, y: b.y + b.h / 2 }); };
     for (let n = 0; n < 4; n++) {
-      const m = e.G.botPlan(); ok(m, '没有下一步');
+      let m = e.G.botPlan(); for (let w = 0; w < 40 && !m; w++) { await e.wait(50); m = e.G.botPlan(); } ok(m, '没有下一步'); // 收起行、加一批的动画没完时先等一下
+      if (m.only) { tapL(m.b); await e.wait(150); n--; continue; } // 两格隔得远：先点第一个
       if (m.add) { const l0 = GM().b.length; tapUI('tAdd'); await e.wait(200); ok(GM().b.length > l0, '点「加一批」没有加数'); continue; }
       const p0 = GM().pr; tapL(m.a); await e.wait(150); ok(GM().sel === m.i, '点第一个数没有选中'); tapL(m.b); await e.wait(300);
       ok(GM().pr === p0 + 1, '点两个能凑的数没有消掉（第 ' + (n + 1) + ' 对）');

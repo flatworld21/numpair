@@ -44,7 +44,8 @@ const addB=b=>b.concat(b.filter(x=>x));
 const left=b=>{let n=0;for(const x of b)if(x)n++;return n};
 // 细心的机器人挑一对（提示、自动玩、出题验证都用它，不用随机数，同一盘面永远挑同一对）：
 // 能让一整行收起来的最好；其次是消完以后能消的对数最多的；一样好的挑靠前的
-function botPick(b){const M=moves(b);let best=null,bs=-1e9;
+// 盘面很大（一直点加一批）时能消的对很多，只给按读书顺序的前 150 对打分，不然大盘面上要算好几秒
+function botPick(b){const M=moves(b).slice(0,150);let best=null,bs=-1e9;
   for(const m of M){const r=clearP(b,m[0],m[1]),s=r.gone.length*40+moves(r.b).length*3;if(s>bs){bs=s;best=m}}
   return best}
 // 一个机器人玩一盘：kind = 'rand' 乱点（随便挑一对）、'casual' 随手玩（从上往下看到的第一对，三成随便挑）、'careful' 细心玩（botPick）
@@ -208,8 +209,14 @@ const MINCH=34;
 function geo(){const x0=BD.x0+6,cw=(BD.x1-BD.x0-12)/NC,vh=BD.y1-BD.y0-12,rows=rowsOf(GM.b.length),ch=Math.max(MINCH,Math.min(cw*1.0,vh/Math.max(4,rows)));
   const full=rows*ch,y0=BD.y0+6+(full<vh&&rows<=4?(vh-full)/2*0:0);return{x0,y0,cw,ch,vh,rows,maxSy:Math.max(0,full-vh)}}
 function cellRect(i,g){g=g||geo();const r=Math.floor(i/NC),c=i%NC;return{x:g.x0+c*g.cw,y:g.y0+r*g.ch-GM.sy,w:g.cw,h:g.ch,r,c}}
-function cellAt(x,y){const g=geo();if(x<BD.x0||x>BD.x1||y<BD.y0||y>BD.y1)return -1;const c=Math.floor((x-g.x0)/g.cw),r=Math.floor((y-g.y0+GM.sy)/g.ch);
-  if(c<0||c>=NC||r<0)return -1;const i=r*NC+c;return i<GM.b.length?i:-1}
+// 手指点在哪一格：按画出来的位置算（收起行的动画里下面的行还没挪上来；加一批新冒出来、还没画出来的数点不到）
+function cellAt(x,y){const g=geo();if(x<BD.x0||x>BD.x1||y<BD.y0||y>BD.y1)return -1;const c=Math.floor((x-g.x0)/g.cw);if(c<0||c>=NC)return -1;
+  const sl=GM.slide,sk=sl?1-ease(sl.t/0.3):0;let r=-1;
+  if(!sl)r=Math.floor((y-g.y0+GM.sy)/g.ch);
+  else for(let k=0;k<g.rows;k++){const ty=g.y0+k*g.ch-GM.sy+slideRows(k)*sl.ch*sk;if(y>=ty&&y<ty+g.ch){r=k;break}}
+  if(r<0)return -1;const i=r*NC+c;if(i>=GM.b.length)return -1;
+  const AF=GM.addFx;if(AF&&i>=AF.from&&AF.t-(i-AF.from)*Math.min(0.03,0.9/AF.n)<=0.05)return -1;
+  return i}
 // 让第 i 格露出来（提示、键盘挪到看不见的地方时自动往下翻）
 function showCell(i){const g=geo(),y=Math.floor(i/NC)*g.ch;if(y<GM.sy)GM.syT=Math.max(0,y-g.ch*0.5);else if(y+g.ch>GM.sy+g.vh)GM.syT=Math.min(g.maxSy,y+g.ch*1.5-g.vh)}
 const TOOLS=['undo','hint','add','restart'];
@@ -273,7 +280,9 @@ function resetBoard(L){
 }
 function restoreCur(c){GM.b=c.b.slice();GM.al=c.al;GM.au=c.au;GM.pr=c.pr;GM.t=c.t;GM.usedH=c.hn||0;GM.hf=c.hf;GM.uf=c.uf;GM.rv=!!c.rv;
   GM.hist=c.h.map(h=>({b:h.b.slice(),al:h.al,au:h.au,pr:h.pr}));GM.started=true;GM.moves=GM.pr+GM.au;return true}
-function saveCur(){const k=curKey();if(!k||GM.paid||!GM.L||GM.win||!GM.started||GM.state==='end'||!GM.b.length)return;
+// 只有正在打的「下一关」（save.lvl+1）和每日挑战留存档；重玩过的关、好友挑战不保存（不然会盖掉下一关的存档）
+const savable=()=>!GM.chal&&(GM.mode==='daily'||GM.lvl===save.lvl+1);
+function saveCur(){const k=curKey();if(!k||!savable()||GM.paid||!GM.L||GM.win||!GM.started||GM.state==='end'||!GM.b.length)return;
   save[slot()]={k,b:GM.b.slice(),al:GM.al,au:GM.au,pr:GM.pr,t:Math.floor(GM.t),hn:GM.usedH,hf:GM.hf,uf:GM.uf,rv:GM.rv,h:GM.hist.slice(-20).map(h=>({b:h.b,al:h.al,au:h.au,pr:h.pr}))}}
 function intro(){
   const y=BD.y0+(BD.y1-BD.y0)*0.45,big=(s,col)=>floatText(W/2,y,s,ZH?19:16,col||'#ffe36e',true);
@@ -330,7 +339,7 @@ function addMore(){if(!canPlay())return;
   const g=geo();GM.syT=Math.min(g.maxSy,Math.max(0,Math.floor(n0/NC)*g.ch-g.ch));
   floatText(W/2,BD.y0+30,tr('加了 '+(GM.b.length-n0)+' 个数','+'+(GM.b.length-n0)+' numbers'),20,'#bfffd6',true);
   checkStuck();saveCur();persist()}
-function win(){GM.win={t:0};GM.tip=null;GM.sel=-1;GM.hint=null;clearCur();sWin();vib(60);happy();persist();
+function win(){GM.win={t:0};GM.tip=null;GM.sel=-1;GM.hint=null;clearCur();GM.res=settleWin();sWin();vib(60);happy();persist();
   for(let i=0;i<5;i++)burst(W*(0.15+Math.random()*0.7),BD.y0+60+Math.random()*(BD.y1-BD.y0-120),DC[1+Math.floor(Math.random()*9)],22,240)}
 /* ================= 撤回 / 提示 / 复活 ================= */
 // 撤回：每关免费 1 次，之后 ⭐10 一次，星星不够看广告。一次撤回一下（消一对、加一批都算一下）
@@ -360,15 +369,18 @@ function hint(){
   showAd('hint',go)}
 // 复活（每关一次，看广告）：再给一次「加一批」
 function revive(){const E=GM.end;if(!E||!E.fail||GM.rv)return;
-  GM.rv=true;GM.state='play';GM.end=null;endBg=null;GM.overT=0;GM.al+=1;GM.stuck=true;stat().revives++;GM.started=true;
+  GM.rv=true;GM.state='play';GM.end=null;endBg=null;GM.overT=0;GM.al+=1;for(const h of GM.hist)h.al++;GM.stuck=true;stat().revives++; // 撤回记录里的也加上：撤回到复活以前，送的那次加一批还在GM.started=true;
   tone(500,0.08,'triangle',0.08,800);tone(700,0.1,'triangle',0.08,1000,0.08);saveCur();persist();
   toast(tr('又能「加一批」一次了，接着玩！','One more refill. Keep going!'))}
 function fail(){if(GM.state!=='play')return;GM.overT=0;GM.state='end';texts=[];GM.toast=null;GM.sel=-1;stat().fails++;clearCur();persist();sSoft();vib(50);
   GM.end={fail:true,title:tr('没有能消的了','No more pairs'),canRevive:!GM.rv,canUndo:GM.hist.length>0,left:left(GM.b)}}
 /* ================= 结算 ================= */
+// 结算：消光那一刻（win）就把过关、星星、奖励记下来存好（庆祝动画那 1.8 秒里切走、关掉也不丢），finish 只是出结算页
 function finish(){
   if(GM.state!=='play')return;
   GM.state='end';GM.win=null;texts=[];GM.fx=[];GM.slide=null;GM.addFx=null;clearCur();
+  GM.end=GM.res||settleWin();GM.res=null}
+function settleWin(){
   const stars=starsFor(GM.au),sec=Math.max(1,Math.floor(GM.t));
   let earn=0,first=false,rec=false,title=stars===3?tr('太棒了！','Brilliant!'):tr('消光啦！','Cleared!'),beat=null;
   if(!GM.paid){GM.paid=true;const s=stat();s.wins++;if(stars===3)s.win3++;
@@ -380,7 +392,7 @@ function finish(){
       if(!(pb>=stars))save.best[GM.lvl]=stars;const pt=save.bt[GM.lvl];if(!(pt<=sec)){rec=pt>0;save.bt[GM.lvl]=sec}rankUp()}
   }
   save.coins+=earn;persist();
-  GM.end={title,earn,dbl:earn>0,sec,stars,au:GM.au,pr:GM.pr,next:GM.mode==='level'&&!GM.chal,first,rec,beat,chalSec:GM.chal?GM.chal.sec:0,
+  return{title,earn,dbl:earn>0,sec,stars,au:GM.au,pr:GM.pr,next:GM.mode==='level'&&!GM.chal,first,rec,beat,chalSec:GM.chal?GM.chal.sec:0,
     bt:GM.chal?0:GM.mode==='daily'?(save.daily.d===(GM.day||todayStr())&&save.daily.s)||0:save.bt[GM.lvl]};
 }
 function mmss(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
@@ -623,7 +635,7 @@ function drawTut(t){
   const g=geo();for(const i of[m[0],m[1]]){const r=cellRect(i,g);ctx.save();ctx.lineWidth=3;ctx.strokeStyle='rgba(255,227,110,'+(0.55+0.45*Math.sin(t*5))+')';rr(r.x-1,r.y-2,r.w+2,r.h+2,10);ctx.stroke();ctx.restore()}
   if(tg>=0){const r=cellRect(tg,g),e=(t*1.2)%1;drawEmo('👆',r.x+r.w/2+8,r.y+r.h/2+24+(e<0.5?e*10:(1-e)*10),40)}
   const a=GM.b[m[0]],b=GM.b[m[1]];
-  drawTipBox([GM.pr===0?tr('点两个数，'+(a===b?'一样的（'+a+' 和 '+b+'）':'加起来是 10 的（'+a+' + '+b+' = 10）')+'就消掉。颜色一样的两个数就能凑','Tap two numbers that are '+(a===b?'equal ('+a+' and '+b+')':'adding up to 10 ('+a+' + '+b+')')+' to clear them. Same colour = a pair'):
+  drawTipBox([GM.pr===0?tr('点两个数，'+(a===b?'一样的（'+a+' 和 '+b+'）':'加起来是 10 的（'+a+' + '+b+' = 10）')+'就消掉。颜色一样的两个数就能凑',(a===b?'Tap two equal numbers ('+a+' and '+b+')':'Tap two numbers that add up to 10 ('+a+' + '+b+')')+' to clear them. Same colour = a pair'):
     tr('它们要挨着：横、竖、斜都行。一行最后一个和下一行第一个也算挨着','They must touch: across, down or diagonally. The end of a row touches the start of the next')],'#ffd166');
 }
 /* 好友排行榜：只有微信版会传进来 PF.rank */
@@ -713,7 +725,7 @@ function drawPause(){
   button('pRestart',bx,y+160,250,52,ask?tr('再点一次：确定重来','Tap again to restart'):tr('重来这一关','Restart puzzle'),{style:ask?'pink':'blue',fn:()=>{if((GM.moves>=8||GM.t>=30)&&!(GM.askT>0)){GM.askT=3;return}GM.askT=0;restart()}});
   button('pMute',bx,y+226,250,42,save.mute?tr('🔇 音效：关','🔇 Sound: off'):tr('🔊 音效：开','🔊 Sound: on'),{ghost:true,size:16,fn:()=>{save.mute=!save.mute;persist()}});
   const askH=GM.askH>0;
-  button('pHome',bx,y+280,250,42,askH?tr('再点一次：不保存，回主页','Tap again: leave without saving'):GM.chal?tr('返回主页（好友挑战不保存）','Main menu (not saved)'):tr('返回主页（进度会保存）','Main menu (progress saved)'),askH?{style:'pink',size:16,fn:leaveHome}:{ghost:true,size:16,fn:leaveHome});
+  button('pHome',bx,y+280,250,42,askH?tr('再点一次：不保存，回主页','Tap again: leave without saving'):GM.chal?tr('返回主页（好友挑战不保存）','Main menu (not saved)'):!savable()?tr('返回主页（重玩的关不保存）','Main menu (replays are not saved)'):tr('返回主页（进度会保存）','Main menu (progress saved)'),askH?{style:'pink',size:16,fn:leaveHome}:{ghost:true,size:16,fn:leaveHome});
 }
 function drawEnd(){
   const E=GM.end;
@@ -778,7 +790,7 @@ function drawToast(dt){
 
 /* ================= 暂停 / 返回 ================= */
 // 暂停里的「返回主页」、安卓返回键：好友挑战回主页不保存，玩了 30 秒以上第一次只问一下，3 秒内再按才真的回去
-function askHome(){if(GM.askH>0||!(GM.chal&&GM.t>=30)){GM.askH=0;return true}GM.askH=3;GM.askT=0;return false}
+function askHome(){if(GM.askH>0||!(!savable()&&GM.t>=30)){GM.askH=0;return true}GM.askH=3;GM.askT=0;return false}
 function leaveHome(){if(askHome())goMenu()}
 function pause(){GM.askH=0;touchId=null;press=null;GM.askT=0;GM.drag=null;if(GM.state!=='play'||GM.win)return;GM.state='pause';saveCur();persist()}
 function resume(){GM.askH=0;GM.askT=0;if(GM.state==='pause')GM.state='play'}
@@ -802,7 +814,7 @@ PF.onTouch({
     if(b){press={b,inside:true};return}
     if(GM.win){finish();return}
     if(GM.state!=='play'||!GM.L)return;
-    if(p.x>=BD.x0&&p.x<=BD.x1&&p.y>=BD.y0&&p.y<=BD.y1)GM.drag={x0:p.x,y0:p.y,sy0:GM.sy,scroll:false};
+    if(p.x>=BD.x0&&p.x<=BD.x1&&p.y>=BD.y0&&p.y<=BD.y1)GM.drag={x0:p.x,y0:p.y,sy0:GM.sy,scroll:false,cell:cellAt(p.x,p.y)};
   },
   move(id,x,y){if(id!==touchId)return;const p=toL(x,y);if(press){press.inside=inR(press.b,p);return}
     const d=GM.drag;if(!d)return;const g=geo();
@@ -813,7 +825,7 @@ PF.onTouch({
     if(press){const b=press.b;press=null;if(inR(b,p)&&b.fn){if(!b.quiet)sClick();b.fn()}return}
     const d=GM.drag;GM.drag=null;if(!d||d.scroll)return;
     // 点一下：按下去的那一格算数（手指挪出去一点也算）
-    const i=cellAt(d.x0,d.y0);if(i>=0){GM.kc=-1;tapCell(i)}
+    const i=d.cell;if(i>=0&&i<GM.b.length){GM.kc=-1;tapCell(i)}
   },
   cancel(id){if(id!==touchId)return;touchId=null;press=null;GM.drag=null},
   cmd(k){
@@ -891,11 +903,16 @@ PF.raf(frame);
 rankUp();
 // —— 以下仅供自动化测试 / 录视频 ——
 // 机器人的下一步（和提示一样用细心的机器人，不花提示）：{add:true} 点「加一批」，或者 {i,j,a,b}：先点 a 再点 b（盘面上的坐标）；格子不在屏幕里时先把它翻出来
-function botPlan(){if(!canPlay())return null;const m=botPick(GM.b);
+// 收起行、加一批的动画还没完时返回 null（等一下再来问），这时画出来的位置还在变
+function botPlan(){if(!canPlay()||GM.slide||GM.addFx)return null;const m=botPick(GM.b);
   if(!m)return GM.al>0?{add:true}:null;
   const g=geo();let [i,j]=m;if(GM.sel===j){const t=i;i=j;j=t}
   const vis=k=>{const r=cellRect(k,g);return r.y>=BD.y0+2&&r.y+r.h<=BD.y1-2};
-  if(!vis(i)||!vis(j)){const ri=Math.floor(i/NC)*g.ch,rj=Math.floor(j/NC)*g.ch;GM.sy=Math.max(0,Math.min(g.maxSy,(ri+rj)/2+g.ch/2-g.vh/2));GM.syT=null}
+  const ri=Math.floor(i/NC)*g.ch,rj=Math.floor(j/NC)*g.ch,at=y=>{GM.sy=Math.max(0,Math.min(g.maxSy,y+g.ch/2-g.vh/2));GM.syT=null};
+  if(Math.abs(rj-ri)+g.ch>g.vh-8){ // 两格隔得太远、一屏放不下：先翻到第一格点它（选中，only），下一步再翻到第二格
+    if(GM.sel!==i){if(!vis(i))at(ri);const ra=cellRect(i,g),pa={x:ra.x+ra.w/2,y:ra.y+ra.h/2};return{i,j,a:pa,b:pa,selFirst:false,only:true}}
+    if(!vis(j))at(rj)}
+  else if(!vis(i)||!vis(j))at((ri+rj)/2);
   const ra=cellRect(i,g),rb=cellRect(j,g);return{i,j,a:{x:ra.x+ra.w/2,y:ra.y+ra.h/2},b:{x:rb.x+rb.w/2,y:rb.y+rb.h/2},selFirst:GM.sel!==i}}
 // 机器人走一步（直接调游戏里的动作）
 function botStep(){if(GM.win){GM.win.t=1.79;return true}const p=botPlan();if(!p)return false;if(p.add){addMore();return true}if(GM.sel!==p.i){GM.sel=-1;tapCell(p.i)}tapCell(p.j);return true}

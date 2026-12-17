@@ -41,8 +41,9 @@ function run(phone) {
         if (m.add) { const l0 = GM.b.length; tapUI('tAdd'); frames(40); if (!(GM.b.length > l0)) errors.push(name + '：点「加一批」没有加数'); res.adds++; continue; }
         if (GM.sy > 0) res.scrolled++;
         res.maxRows = Math.max(res.maxRows, Math.ceil(GM.b.length / 9));
+        if (m.only) { tapL(m.b); frames(6); if (GM.sel !== m.i) { errors.push(name + '：点第一个数没有选中（隔得远的一对）'); break; } continue; } // 两格隔得远：先点第一个，翻过去再点第二个
         const p0 = GM.pr;
-        if (m.selFirst) { tapL(m.a); frames(6); if (GM.sel !== m.i) { errors.push(name + '：点第一个数没有选中'); break; } }
+        if (m.selFirst) { tapL(m.a); frames(6); if (GM.sel !== m.i) { errors.push(name + '：点第一个数没有选中 ' + JSON.stringify({ m, sel: GM.sel, sy: GM.sy, syT: GM.syT, g: G.geo(), slide: !!GM.slide, add: !!GM.addFx, st: GM.state, tip: GM.toast })); break; } }
         tapL(m.b); frames(8);
         if (GM.pr !== p0 + 1) { errors.push(name + '：点两个能凑的数没有消掉 ' + JSON.stringify(m)); break; }
         res.pairs++;
